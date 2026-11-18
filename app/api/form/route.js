@@ -155,7 +155,7 @@ export async function POST(req) {
           <div style="font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; max-width: 600px; margin: 0 auto; background-color: #f8fafc; border-radius: 16px; overflow: hidden; border: 1px solid #e2e8f0;">
             <div style="background: linear-gradient(135deg, #1d4ed8 0%, #2563eb 100%); color: #ffffff; padding: 28px 24px; text-align: center;">
               <h1 style="margin: 0; font-size: 22px; font-weight: 700; letter-spacing: -0.3px;">Konfirmasi Pendaftaran & Tiket</h1>
-              <p style="margin: 6px 0 0; opacity: 0.9; font-size: 14px;">Damara DKM Paramadina</p>
+              <p style="margin: 6px 0 0; opacity: 0.9; font-size: 14px;">Islamic Leadership Upgrade DKM Paramadina</p>
             </div>
             
             <div style="padding: 30px 24px; color: #334155; background-color: #ffffff;">

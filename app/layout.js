@@ -1,8 +1,8 @@
 import "./globals.css";
 
 export const metadata = {
-  title: "Formulir Pendaftaran Maulid DKM Paramadina",
-  description: "Maulid - DKM Paramadina",
+  title: "Formulir Pendaftaran Islamic Leadership Upgrade DKM Paramadina",
+  description: "Penguatan fundamental kepemimpinan Islam di era modern - DKM Paramadina",
   icons: "/favicon.ico",
 };
 

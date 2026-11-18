@@ -219,10 +219,10 @@ export default function FormPage() {
 
                 <div className="space-y-2 text-center md:text-left">
                   <h3 className="text-xl sm:text-2xl font-bold tracking-tight">
-                    {slide === 0 ? "Damara DKM Paramadina" : "DKM Paramadina"}
+                    {slide === 0 ? "Islamic Leadership Upgrade" : "DKM Paramadina"}
                   </h3>
                   <p className="text-neutral-300 text-sm leading-relaxed font-light">
-                    {slide === 0 ? "DKM aksi maulid dan rangkaian amal" : `${"Meneladani Akhlak Rasulullah dengan Menghidupkan Sunnah dalam Kehidupan Mahasiswa"}`}
+                    {slide === 0 ? "Penguatan fundamental kepemimpinan Islam di era modern" : `${"Meneladani Akhlak Rasulullah dengan Menghidupkan Sunnah dalam Kehidupan Mahasiswa"}`}
                   </p>
                 </div>
               </motion.div>
