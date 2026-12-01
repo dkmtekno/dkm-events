@@ -24,6 +24,7 @@ import {
   CheckCircleIcon,
   XMarkIcon
 } from "@heroicons/react/24/outline";
+import { DEFAULT_EVENT, formatEventDate } from "@/lib/eventUtils";
 
 export default function FormPage() {
   const [formData, setFormData] = useState({
@@ -37,12 +38,28 @@ export default function FormPage() {
     periode: "",
   });
 
-  const [slide, setSlide] = useState(0);
+  const [activeEvent, setActiveEvent] = useState(DEFAULT_EVENT);
   const [submitted, setSubmitted] = useState(false);
   const [role, setRole] = useState("");
   const [registeredTicket, setRegisteredTicket] = useState(null);
   const MySwal = withReactContent(Swal);
   const router = useRouter();
+
+  useEffect(() => {
+    const fetchActiveEvent = async () => {
+      try {
+        const res = await fetch("/api/events");
+        if (!res.ok) return;
+        const data = await res.json();
+        if (data.activeEvent) {
+          setActiveEvent(data.activeEvent);
+        }
+      } catch (err) {
+        console.error("Gagal memuat informasi event:", err);
+      }
+    };
+    fetchActiveEvent();
+  }, []);
 
   useEffect(() => {
     const storedRole = sessionStorage.getItem("role");
@@ -61,13 +78,6 @@ export default function FormPage() {
         periode: statusValue === "Pengurus DKM" || statusValue === "Alumni DKM" ? `${new Date().getFullYear()}/${new Date().getFullYear() + 1}` : "",
       }));
     }
-  }, []);
-
-  useEffect(() => {
-    const interval = setInterval(() => {
-      setSlide((prev) => (prev === 0 ? 1 : 0));
-    }, 6000);
-    return () => clearInterval(interval);
   }, []);
 
   const handleChange = (e) => {
@@ -195,38 +205,40 @@ export default function FormPage() {
                 alt="Logo DKM"
                 width={130}
                 height={65}
-                className="brightness-0 invert opacity-90 mb-8 md:mb-12"
+                className="brightness-0 invert opacity-90 mb-8 md:mb-10"
               />
             </motion.div>
 
-            <AnimatePresence mode="wait">
-              <motion.div
-                key={slide}
-                initial={{ opacity: 0, x: -15 }}
-                animate={{ opacity: 1, x: 0 }}
-                exit={{ opacity: 0, x: 15 }}
-                transition={{ duration: 0.5 }}
-                className="space-y-6"
-              >
-                <div className="relative aspect-square w-full max-w-[260px] mx-auto bg-white/5 rounded-2xl p-4 backdrop-blur-sm border border-white/10 shadow-inner">
-                  <Image
-                    src={slide === 0 ? "/ilustrasi_bukber.png" : "/logo_dkm_paramadina.png"}
-                    alt={slide === 0 ? "Ilustrasi Maulid" : "Logo DKM Paramadina"}
-                    fill
-                    className={`object-contain p-4 transition-transform duration-700 hover:scale-105 ${slide === 1 ? 'bg-white rounded-2xl drop-shadow-2xl' : ''}`}
-                  />
-                </div>
+            <motion.div
+              initial={{ opacity: 0, x: -15 }}
+              animate={{ opacity: 1, x: 0 }}
+              transition={{ duration: 0.5 }}
+              className="space-y-6"
+            >
+              <div className="relative aspect-square w-full max-w-[260px] mx-auto bg-white/5 rounded-2xl p-4 backdrop-blur-sm border border-white/10 shadow-inner flex items-center justify-center overflow-hidden">
+                <img
+                  src={activeEvent.gambar || "/ilustrasi_bukber.png"}
+                  alt={activeEvent.nama || "Gambar Event"}
+                  className="w-full h-full object-contain rounded-xl transition-transform duration-700 hover:scale-105"
+                />
+              </div>
 
-                <div className="space-y-2 text-center md:text-left">
-                  <h3 className="text-xl sm:text-2xl font-bold tracking-tight">
-                    {slide === 0 ? "Islamic Leadership Upgrade" : "DKM Paramadina"}
-                  </h3>
-                  <p className="text-neutral-300 text-sm leading-relaxed font-light">
-                    {slide === 0 ? "Penguatan fundamental kepemimpinan Islam di era modern" : `${"Meneladani Akhlak Rasulullah dengan Menghidupkan Sunnah dalam Kehidupan Mahasiswa"}`}
-                  </p>
+              <div className="space-y-2.5 text-center md:text-left">
+                <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/10 text-amber-300 text-xs font-medium border border-white/10">
+                  <CalendarIcon className="w-3.5 h-3.5" />
+                  <span>{formatEventDate(activeEvent.tanggal)}</span>
                 </div>
-              </motion.div>
-            </AnimatePresence>
+                <h3 className="text-xl sm:text-2xl font-bold tracking-tight">
+                  {activeEvent.nama}
+                </h3>
+                <p className="text-neutral-300 text-sm leading-relaxed font-light">
+                  {activeEvent.tema}
+                </p>
+                <div className="pt-1 text-xs text-emerald-300/90 font-medium">
+                  Sisa kuota: {Math.max(0, (Number(activeEvent.kuota) || 100) - (Number(activeEvent.registeredCount) || 0))} dari {activeEvent.kuota} peserta
+                </div>
+              </div>
+            </motion.div>
           </div>
 
           <div className="mt-auto pt-8 relative z-10 text-xs font-medium text-white/40 tracking-widest uppercase flex items-center justify-between">
@@ -681,6 +693,10 @@ export default function FormPage() {
 
                 {/* Participant Info */}
                 <div className="bg-slate-50 dark:bg-slate-800/50 rounded-xl p-3.5 text-left text-xs space-y-1.5 border border-slate-100 dark:border-slate-800">
+                  <div className="flex justify-between gap-2">
+                    <span className="text-slate-500 dark:text-slate-400">Event:</span>
+                    <span className="font-semibold text-slate-800 dark:text-slate-200 text-right">{activeEvent.nama}</span>
+                  </div>
                   <div className="flex justify-between">
                     <span className="text-slate-500 dark:text-slate-400">Nama:</span>
                     <span className="font-semibold text-slate-800 dark:text-slate-200">{registeredTicket.user?.nama}</span>

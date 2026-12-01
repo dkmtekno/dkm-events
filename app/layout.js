@@ -1,8 +1,8 @@
 import "./globals.css";
 
 export const metadata = {
-  title: "Formulir Pendaftaran Islamic Leadership Upgrade DKM Paramadina",
-  description: "Penguatan fundamental kepemimpinan Islam di era modern - DKM Paramadina",
+  title: "DKM Paramadina Events — Pendaftaran & Dashboard",
+  description: "Sistem pendaftaran dan dashboard kehadiran acara DKM Universitas Paramadina",
   icons: "/favicon.ico",
 };
 

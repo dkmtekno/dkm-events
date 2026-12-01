@@ -6,6 +6,7 @@
 
 generator client {
   provider = "prisma-client-js"
+  output   = "../lib/generated/prisma"
 }
 
 datasource db {
@@ -13,17 +14,34 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
-model User {
-  id        String  @id @default(cuid())
+model Event {
+  id        String   @id @default(cuid())
   nama      String
-  email     String  
+  tanggal   String
+  tema      String
+  kuota     Int      @default(100)
+  gambar    String   @default("/ilustrasi_bukber.png")
+  isActive  Boolean  @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  users     User[]
+}
+
+model User {
+  id        String   @id @default(cuid())
+  nama      String
+  email     String
   prodi     String
-  nim       String? @unique
+  nim       String?
   status    String
   angkatan  String?
   divisi    String?
   periode   String?
-  kehadiran Boolean @default(false) // Tambahkan kolom kehadiran
+  kehadiran Boolean  @default(false)
+  eventId   String?
+  event     Event?   @relation(fields: [eventId], references: [id], onDelete: SetNull)
   createdAt DateTime @default(now())
+
+  @@unique([nim, eventId])
 }
 

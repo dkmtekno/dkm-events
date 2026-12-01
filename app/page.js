@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import Link from "next/link";
 import Swal from "sweetalert2";
 import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
@@ -12,55 +13,63 @@ import {
   AcademicCapIcon,
   ClipboardDocumentListIcon,
   BuildingLibraryIcon,
-  IdentificationIcon
+  IdentificationIcon,
+  CalendarDaysIcon,
 } from "@heroicons/react/24/outline";
+import { DEFAULT_EVENT, formatEventDate } from "@/lib/eventUtils";
 
 export default function LoginPage() {
   const [isTransitioning, setIsTransitioning] = useState(false);
   const [isClosed, setIsClosed] = useState(false);
-  const [sisaKuota, setSisaKuota] = useState(50);
+  const [activeEvent, setActiveEvent] = useState(DEFAULT_EVENT);
+  const [sisaKuota, setSisaKuota] = useState(DEFAULT_EVENT.kuota);
 
   useEffect(() => {
-    const checkParticipants = async () => {
+    const loadActiveEvent = async () => {
       try {
-        const response = await fetch("/api/form");
-        if (!response.ok) throw new Error("Gagal mengambil data");
+        const response = await fetch("/api/events");
+        if (!response.ok) throw new Error("Gagal mengambil data event");
 
         const data = await response.json();
-        const totalKuota = 100;
-        const pesertaCount = data.length;
-        const sisaKuota = Math.max(0, totalKuota - pesertaCount);
+        const ev = data.activeEvent || DEFAULT_EVENT;
+        setActiveEvent(ev);
 
-        setSisaKuota(sisaKuota);
+        const totalKuota = Number(ev.kuota) || 100;
+        const pesertaCount = Number(ev.registeredCount) || 0;
+        const remaining = Math.max(0, totalKuota - pesertaCount);
+
+        setSisaKuota(remaining);
 
         if (pesertaCount >= totalKuota) {
           setIsClosed(true);
           Swal.fire({
             title: "Pendaftaran Ditutup!",
-            text: "Kuota sudah penuh. Tidak bisa menerima pendaftaran lagi.",
+            text: `Kuota untuk ${ev.nama} sudah penuh. Tidak bisa menerima pendaftaran lagi.`,
             icon: "error",
             confirmButtonText: "Oke",
             customClass: {
-              confirmButton: 'bg-brand-primary px-8 py-3 rounded-full text-white font-semibold'
-            }
+              confirmButton:
+                "bg-brand-primary px-8 py-3 rounded-full text-white font-semibold",
+            },
           });
-        } else if (sisaKuota <= 10) {
+        } else if (remaining <= 10) {
           Swal.fire({
             title: "Kuota Hampir Habis!",
-            text: `Sisa kuota tinggal ${sisaKuota} orang. Daftar segera!`,
+            text: `Sisa kuota tinggal ${remaining} orang. Daftar segera!`,
             icon: "warning",
             confirmButtonText: "Mengerti",
             customClass: {
-              confirmButton: 'bg-brand-primary px-8 py-3 rounded-full text-white font-semibold'
-            }
+              confirmButton:
+                "bg-brand-primary px-8 py-3 rounded-full text-white font-semibold",
+            },
           });
         }
       } catch (error) {
-        console.error("Gagal mengambil data peserta:", error);
+        console.error("Gagal mengambil data event:", error);
       }
     };
 
-    checkParticipants();
+    loadActiveEvent();
   }, []);
 
   if (isClosed) {
@@ -79,11 +88,14 @@ export default function LoginPage() {
             priority
             className="w-40 sm:w-48 mx-auto mb-6"
           />
-          <h1 className="text-3xl font-bold text-slate-900 dark:text-white mb-4">
+          <h1 className="text-3xl font-bold text-slate-900 dark:text-white mb-3">
             😢 Pendaftaran Ditutup...
           </h1>
+          <p className="text-sm font-semibold text-brand-primary mb-2">
+            {activeEvent.nama}
+          </p>
           <p className="text-slate-600 dark:text-slate-400 mb-6">
-            Maaf sekali, kuota sudah penuh. Kami tidak bisa menerima pendaftaran lagi.
+            Maaf sekali, kuota ({activeEvent.kuota} peserta) sudah penuh. Kami tidak bisa menerima pendaftaran lagi.
           </p>
           <p className="text-brand-primary font-medium italic">
             Semoga kita bisa bertemu di kesempatan berikutnya... 💔
@@ -97,8 +109,8 @@ export default function LoginPage() {
     hidden: { opacity: 0 },
     visible: {
       opacity: 1,
-      transition: { staggerChildren: 0.15 }
-    }
+      transition: { staggerChildren: 0.15 },
+    },
   };
 
   return (
@@ -114,12 +126,12 @@ export default function LoginPage() {
         animate={{ opacity: 1, y: 0 }}
         className="w-full max-w-4xl relative z-10"
       >
-        <div className="text-center mb-12">
+        <div className="text-center mb-10">
           <motion.div
             initial={{ scale: 0.8, opacity: 0 }}
             animate={{ scale: 1, opacity: 1 }}
             transition={{ duration: 0.5 }}
-            className="inline-block mb-6"
+            className="inline-block mb-5"
           >
             <Image
               src="/logo_dkm_paramadina.png"
@@ -129,22 +141,39 @@ export default function LoginPage() {
               className="dark:brightness-0 dark:invert"
             />
           </motion.div>
+
+          <motion.div
+            initial={{ opacity: 0, y: -5 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.15 }}
+            className="mb-4"
+          >
+            <span className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-brand-primary/10 text-brand-primary border border-brand-primary/20 text-xs sm:text-sm font-semibold">
+              <CalendarDaysIcon className="w-4 h-4" />
+              <span>{formatEventDate(activeEvent.tanggal)}</span>
+            </span>
+          </motion.div>
+
           <motion.h1
             initial={{ opacity: 0, y: -10 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: 0.2 }}
-            className="text-4xl md:text-5xl font-extrabold text-slate-900 dark:text-white tracking-tight mb-4"
+            className="text-3xl sm:text-4xl md:text-5xl font-extrabold text-slate-900 dark:text-white tracking-tight mb-3"
           >
-            Selamat Datang
+            {activeEvent.nama}
           </motion.h1>
+
           <motion.p
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             transition={{ delay: 0.3 }}
-            className="text-lg text-slate-500 dark:text-slate-400 max-w-lg mx-auto"
+            className="text-base sm:text-lg text-slate-500 dark:text-slate-400 max-w-2xl mx-auto"
           >
-            Silakan pilih kategori pendaftaran untuk bergabung dalam event kami.
+            {activeEvent.tema}
           </motion.p>
+          <p className="text-xs sm:text-sm text-slate-400 dark:text-slate-500 mt-2">
+            Silakan pilih kategori pendaftaran untuk bergabung dalam acara ini.
+          </p>
         </div>
 
         <motion.div
@@ -200,11 +229,20 @@ export default function LoginPage() {
               <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-brand-primary opacity-75"></span>
               <span className="relative inline-flex rounded-full h-2 w-2 bg-brand-primary"></span>
             </span>
-            <span>Sisa kuota pendaftaran: <strong>{sisaKuota}</strong> orang</span>
+            <span>
+              Sisa kuota pendaftaran: <strong>{sisaKuota}</strong> dari{" "}
+              {activeEvent.kuota} orang
+            </span>
           </div>
 
           <p className="text-slate-400 text-sm mt-8">
-            © {new Date().getFullYear()} DKM Paramadina • Powered by Digital Teknologi DKM
+            © {new Date().getFullYear()} DKM Paramadina • Powered by Digital Teknologi DKM •{" "}
+            <Link
+              href="/dashboard"
+              className="text-slate-500 hover:text-brand-primary underline-offset-4 hover:underline transition-colors"
+            >
+              Dashboard Panitia
+            </Link>
           </p>
         </motion.div>
       </motion.div>
@@ -219,13 +257,15 @@ export default function LoginPage() {
           <motion.div
             animate={{
               scale: [1, 1.1, 1],
-              opacity: [0.8, 1, 0.8]
+              opacity: [0.8, 1, 0.8],
             }}
             transition={{ repeat: Infinity, duration: 1.5 }}
             className="flex flex-col items-center"
           >
             <div className="w-16 h-16 border-4 border-brand-primary border-t-transparent rounded-full animate-spin mb-4" />
-            <h2 className="text-2xl font-bold text-white tracking-widest uppercase">Mengarahkan...</h2>
+            <h2 className="text-2xl font-bold text-white tracking-widest uppercase">
+              Mengarahkan...
+            </h2>
           </motion.div>
         </motion.div>
       )}
@@ -249,7 +289,7 @@ function LoginCard({ title, description, icon, setIsTransitioning }) {
     <motion.div
       variants={{
         hidden: { y: 20, opacity: 0 },
-        visible: { y: 0, opacity: 1 }
+        visible: { y: 0, opacity: 1 },
       }}
       whileHover={{ y: -5, scale: 1.02 }}
       whileTap={{ scale: 0.98 }}

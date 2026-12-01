@@ -1,7 +1,5 @@
-import { PrismaClient } from "@prisma/client";
 import { NextResponse } from "next/server";
-
-const prisma = new PrismaClient();
+import prisma from "@/lib/prisma";
 
 export async function PUT(req) {
   try {
@@ -14,11 +12,12 @@ export async function PUT(req) {
       );
     }
 
-    const whereClause = id ? { id } : { nim };
-
-    const existing = await prisma.user.findUnique({
-      where: whereClause,
-    });
+    const existing = id
+      ? await prisma.user.findUnique({ where: { id } })
+      : await prisma.user.findFirst({
+          where: { nim },
+          orderBy: { createdAt: "desc" },
+        });
 
     if (!existing) {
       return NextResponse.json(
@@ -28,7 +27,7 @@ export async function PUT(req) {
     }
 
     const updatedUser = await prisma.user.update({
-      where: whereClause,
+      where: { id: existing.id },
       data: { kehadiran: kehadiran !== undefined ? Boolean(kehadiran) : true },
     });
 

@@ -1,11 +1,10 @@
 import { NextResponse } from "next/server";
-import { PrismaClient } from "@prisma/client";
 import nodemailer from "nodemailer";
 import QRCode from "qrcode";
+import prisma from "@/lib/prisma";
+import { getEventsWithActive } from "@/lib/eventServer";
+import { formatEventDate } from "@/lib/eventUtils";
 
-const prisma = new PrismaClient();
-
-// Konfigurasi Transporter Nodemailer
 const transporter = nodemailer.createTransport({
   host: process.env.SMTP_HOST,
   port: Number(process.env.SMTP_PORT),
@@ -16,9 +15,29 @@ const transporter = nodemailer.createTransport({
   },
 });
 
-export async function GET() {
+export async function GET(req) {
   try {
-    const users = await prisma.user.findMany();
+    const { searchParams } = new URL(req.url);
+    const eventId = searchParams.get("eventId");
+
+    let where = undefined;
+    if (eventId && eventId !== "all") {
+      where = eventId === "legacy" ? { eventId: null } : { eventId };
+    }
+
+    const users = await prisma.user.findMany({
+      where,
+      orderBy: { createdAt: "desc" },
+      include: {
+        event: {
+          select: {
+            id: true,
+            nama: true,
+            tanggal: true,
+          },
+        },
+      },
+    });
     return NextResponse.json(users);
   } catch (error) {
     return NextResponse.json(
@@ -28,7 +47,6 @@ export async function GET() {
   }
 }
 
-// Handler untuk metode POST
 export async function POST(req) {
   try {
     const bodyText = await req.text();
@@ -42,7 +60,6 @@ export async function POST(req) {
     const body = JSON.parse(bodyText);
     const { nama, email, prodi, nim, status, angkatan, divisi, periode } = body;
 
-    // Validasi input
     if (!nama || !email || !status) {
       return NextResponse.json(
         { error: "Nama, Email, dan Status wajib diisi." },
@@ -64,7 +81,6 @@ export async function POST(req) {
       );
     }
 
-    // Validasi tambahan
     if (status === "Mahasiswa" && !angkatan) {
       return NextResponse.json(
         { error: "Angkatan harus diisi untuk status Mahasiswa." },
@@ -86,18 +102,42 @@ export async function POST(req) {
       );
     }
 
-    // Simpan data ke database dengan Prisma
-    // Simpan data ke database dengan Prisma
+    const { activeEvent } = await getEventsWithActive();
+
+    if (activeEvent && activeEvent.registeredCount >= activeEvent.kuota) {
+      return NextResponse.json(
+        { error: "Kuota pendaftaran event sudah penuh." },
+        { status: 400 }
+      );
+    }
+
+    if (nim) {
+      const duplicateNim = await prisma.user.findFirst({
+        where: {
+          nim,
+          eventId: activeEvent?.id ?? null,
+        },
+      });
+      if (duplicateNim) {
+        return NextResponse.json(
+          { error: "NIM sudah terdaftar pada event ini! Gunakan NIM lain." },
+          { status: 400 }
+        );
+      }
+    }
+
     const newUser = await prisma.user.create({
       data: {
         nama,
         email,
-        prodi: (status === "Umum" || status === "Alumni DKM") ? "-" : prodi, // Ganti null dengan "-"
+        prodi: status === "Umum" || status === "Alumni DKM" ? "-" : prodi,
         nim: nim || null,
         status,
         angkatan: status === "Mahasiswa" ? angkatan : null,
         divisi: status === "Panitia" ? divisi : null,
-        periode: (status === "Pengurus DKM" || status === "Alumni DKM") ? periode : null,
+        periode:
+          status === "Pengurus DKM" || status === "Alumni DKM" ? periode : null,
+        eventId: activeEvent?.id ?? null,
       },
     });
 
@@ -108,7 +148,12 @@ export async function POST(req) {
       );
     }
 
-    // Generate QR Code data
+    const eventName = activeEvent?.nama || "Event DKM Paramadina";
+    const eventDate = activeEvent?.tanggal
+      ? formatEventDate(activeEvent.tanggal)
+      : "-";
+    const eventTheme = activeEvent?.tema || "";
+
     const qrPayload = JSON.stringify({
       id: newUser.id,
       nim: newUser.nim || "",
@@ -116,6 +161,7 @@ export async function POST(req) {
       email: newUser.email,
       status: newUser.status,
       prodi: newUser.prodi || "",
+      eventId: activeEvent?.id || "",
       app: "DKM_PARAMADINA_EVENT",
     });
 
@@ -137,13 +183,12 @@ export async function POST(req) {
       },
     });
 
-    // Kirim email konfirmasi dengan lampiran & tampilan QR Code
     let emailSent = false;
     try {
       const emailContent = {
         from: `"DKM Universitas Paramadina" <${process.env.SMTP_USER}>`,
         to: email,
-        subject: `Konfirmasi Pendaftaran & QR Code Kehadiran - ${nama}`,
+        subject: `Konfirmasi Pendaftaran & QR Code (${eventName}) - ${nama}`,
         attachments: [
           {
             filename: `qrcode-${newUser.id}.png`,
@@ -155,16 +200,17 @@ export async function POST(req) {
           <div style="font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; max-width: 600px; margin: 0 auto; background-color: #f8fafc; border-radius: 16px; overflow: hidden; border: 1px solid #e2e8f0;">
             <div style="background: linear-gradient(135deg, #1d4ed8 0%, #2563eb 100%); color: #ffffff; padding: 28px 24px; text-align: center;">
               <h1 style="margin: 0; font-size: 22px; font-weight: 700; letter-spacing: -0.3px;">Konfirmasi Pendaftaran & Tiket</h1>
-              <p style="margin: 6px 0 0; opacity: 0.9; font-size: 14px;">Islamic Leadership Upgrade DKM Paramadina</p>
+              <p style="margin: 6px 0 0; opacity: 0.95; font-size: 15px; font-weight: 600;">${eventName}</p>
+              <p style="margin: 4px 0 0; opacity: 0.85; font-size: 13px;">${eventDate}</p>
             </div>
             
             <div style="padding: 30px 24px; color: #334155; background-color: #ffffff;">
               <h2 style="margin-top: 0; color: #0f172a; font-size: 19px;">Halo, ${nama}! 👋</h2>
-              <p style="line-height: 1.6; margin-bottom: 24px; font-size: 15px;">
-                Pendaftaran Anda sebagai <strong style="color: #2563eb;">${status}</strong> di event DKM Paramadina telah berhasil terverifikasi.
+              <p style="line-height: 1.6; margin-bottom: 16px; font-size: 15px;">
+                Pendaftaran Anda sebagai <strong style="color: #2563eb;">${status}</strong> pada acara <strong>${eventName}</strong> telah berhasil terverifikasi.
               </p>
+              ${eventTheme ? `<p style="line-height: 1.5; margin-bottom: 24px; font-size: 13px; color: #475569; background: #f1f5f9; padding: 10px 14px; border-radius: 10px;"><strong>Tema:</strong> ${eventTheme}</p>` : ""}
 
-              <!-- QR Code Card -->
               <div style="text-align: center; margin: 24px 0; padding: 24px 16px; background: linear-gradient(180deg, #f0fdf4 0%, #f8fafc 100%); border: 2px dashed #16a34a; border-radius: 16px;">
                 <div style="display: inline-block; padding: 4px 12px; background-color: #16a34a; color: #ffffff; border-radius: 9999px; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 12px;">
                   Tiket Presensi Resmi
@@ -181,47 +227,60 @@ export async function POST(req) {
               <table style="width: 100%; border-collapse: collapse; margin-bottom: 28px; font-size: 14px;">
                 <tbody>
                   <tr>
-                    <td style="padding: 10px 12px; border-bottom: 1px solid #f1f5f9; color: #64748b; width: 35%;"><strong>Nama</strong></td>
+                    <td style="padding: 10px 12px; border-bottom: 1px solid #f1f5f9; color: #64748b; width: 35%;"><strong>Event</strong></td>
+                    <td style="padding: 10px 12px; border-bottom: 1px solid #f1f5f9; color: #0f172a; font-weight: 600;">${eventName}</td>
+                  </tr>
+                  <tr>
+                    <td style="padding: 10px 12px; border-bottom: 1px solid #f1f5f9; color: #64748b;"><strong>Tanggal</strong></td>
+                    <td style="padding: 10px 12px; border-bottom: 1px solid #f1f5f9; color: #0f172a;">${eventDate}</td>
+                  </tr>
+                  <tr>
+                    <td style="padding: 10px 12px; border-bottom: 1px solid #f1f5f9; color: #64748b;"><strong>Nama</strong></td>
                     <td style="padding: 10px 12px; border-bottom: 1px solid #f1f5f9; color: #0f172a; font-weight: 600;">${nama}</td>
                   </tr>
                   <tr>
                     <td style="padding: 10px 12px; border-bottom: 1px solid #f1f5f9; color: #64748b;"><strong>Status</strong></td>
                     <td style="padding: 10px 12px; border-bottom: 1px solid #f1f5f9; color: #0f172a;">${status}</td>
                   </tr>
-                  ${(status !== "Umum" && status !== "Alumni DKM")
-                    ? `<tr>
-                        <td style="padding: 10px 12px; border-bottom: 1px solid #f1f5f9; color: #64748b;"><strong>Prodi</strong></td>
-                        <td style="padding: 10px 12px; border-bottom: 1px solid #f1f5f9; color: #0f172a;">${prodi || "-"}</td>
-                       </tr>`
-                    : ""
+                  ${
+                    status !== "Umum" && status !== "Alumni DKM"
+                      ? `<tr>
+                          <td style="padding: 10px 12px; border-bottom: 1px solid #f1f5f9; color: #64748b;"><strong>Prodi</strong></td>
+                          <td style="padding: 10px 12px; border-bottom: 1px solid #f1f5f9; color: #0f172a;">${prodi || "-"}</td>
+                         </tr>`
+                      : ""
                   }
-                  ${(status !== "Umum" && status !== "Alumni DKM")
-                    ? `<tr>
-                        <td style="padding: 10px 12px; border-bottom: 1px solid #f1f5f9; color: #64748b;"><strong>NIM</strong></td>
-                        <td style="padding: 10px 12px; border-bottom: 1px solid #f1f5f9; color: #0f172a;">${nim || "-"}</td>
-                       </tr>`
-                    : ""
+                  ${
+                    status !== "Umum" && status !== "Alumni DKM"
+                      ? `<tr>
+                          <td style="padding: 10px 12px; border-bottom: 1px solid #f1f5f9; color: #64748b;"><strong>NIM</strong></td>
+                          <td style="padding: 10px 12px; border-bottom: 1px solid #f1f5f9; color: #0f172a;">${nim || "-"}</td>
+                         </tr>`
+                      : ""
                   }
-                  ${status === "Mahasiswa"
-                    ? `<tr>
-                        <td style="padding: 10px 12px; border-bottom: 1px solid #f1f5f9; color: #64748b;"><strong>Angkatan</strong></td>
-                        <td style="padding: 10px 12px; border-bottom: 1px solid #f1f5f9; color: #0f172a;">${angkatan || "-"}</td>
-                       </tr>`
-                    : ""
+                  ${
+                    status === "Mahasiswa"
+                      ? `<tr>
+                          <td style="padding: 10px 12px; border-bottom: 1px solid #f1f5f9; color: #64748b;"><strong>Angkatan</strong></td>
+                          <td style="padding: 10px 12px; border-bottom: 1px solid #f1f5f9; color: #0f172a;">${angkatan || "-"}</td>
+                         </tr>`
+                      : ""
                   }
-                  ${status === "Panitia"
-                    ? `<tr>
-                        <td style="padding: 10px 12px; border-bottom: 1px solid #f1f5f9; color: #64748b;"><strong>Divisi</strong></td>
-                        <td style="padding: 10px 12px; border-bottom: 1px solid #f1f5f9; color: #0f172a;">${divisi || "-"}</td>
-                       </tr>`
-                    : ""
+                  ${
+                    status === "Panitia"
+                      ? `<tr>
+                          <td style="padding: 10px 12px; border-bottom: 1px solid #f1f5f9; color: #64748b;"><strong>Divisi</strong></td>
+                          <td style="padding: 10px 12px; border-bottom: 1px solid #f1f5f9; color: #0f172a;">${divisi || "-"}</td>
+                         </tr>`
+                      : ""
                   }
-                  ${(status === "Pengurus DKM" || status === "Alumni DKM")
-                    ? `<tr>
-                        <td style="padding: 10px 12px; border-bottom: 1px solid #f1f5f9; color: #64748b;"><strong>Periode</strong></td>
-                        <td style="padding: 10px 12px; border-bottom: 1px solid #f1f5f9; color: #0f172a;">${periode || "-"}</td>
-                       </tr>`
-                    : ""
+                  ${
+                    status === "Pengurus DKM" || status === "Alumni DKM"
+                      ? `<tr>
+                          <td style="padding: 10px 12px; border-bottom: 1px solid #f1f5f9; color: #64748b;"><strong>Periode</strong></td>
+                          <td style="padding: 10px 12px; border-bottom: 1px solid #f1f5f9; color: #0f172a;">${periode || "-"}</td>
+                         </tr>`
+                      : ""
                   }
                 </tbody>
               </table>
@@ -242,7 +301,10 @@ export async function POST(req) {
       await transporter.sendMail(emailContent);
       emailSent = true;
     } catch (mailError) {
-      console.warn("Peringatan: Gagal mengirim email konfirmasi:", mailError.message || mailError);
+      console.warn(
+        "Peringatan: Gagal mengirim email konfirmasi:",
+        mailError.message || mailError
+      );
     }
 
     return NextResponse.json(
