@@ -26,6 +26,10 @@ export async function PUT(req, context) {
     const tanggal = body.tanggal !== undefined ? String(body.tanggal).trim() : existing.tanggal;
     const tema = body.tema !== undefined ? String(body.tema).trim() : existing.tema;
     const kuota = body.kuota !== undefined ? Number(body.kuota) : existing.kuota;
+    const jumlahSesi =
+      body.jumlahSesi !== undefined
+        ? Number(body.jumlahSesi)
+        : existing.jumlahSesi;
     const gambar = body.gambar !== undefined ? String(body.gambar).trim() : existing.gambar;
     const isActive = body.isActive !== undefined ? Boolean(body.isActive) : existing.isActive;
 
@@ -39,6 +43,13 @@ export async function PUT(req, context) {
     if (!Number.isFinite(kuota) || kuota < 1) {
       return NextResponse.json(
         { error: "Kuota harus berupa angka minimal 1." },
+        { status: 400 }
+      );
+    }
+
+    if (!Number.isFinite(jumlahSesi) || jumlahSesi < 1) {
+      return NextResponse.json(
+        { error: "Jumlah sesi harus berupa angka minimal 1." },
         { status: 400 }
       );
     }
@@ -58,6 +69,7 @@ export async function PUT(req, context) {
           tanggal,
           tema,
           kuota: Math.floor(kuota),
+          jumlahSesi: Math.floor(jumlahSesi),
           gambar: gambar || "/ilustrasi_bukber.png",
           isActive,
         },

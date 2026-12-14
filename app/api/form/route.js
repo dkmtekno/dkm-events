@@ -58,7 +58,7 @@ export async function POST(req) {
     }
 
     const body = JSON.parse(bodyText);
-    const { nama, email, prodi, nim, status, angkatan, divisi, periode } = body;
+    const { nama, email, prodi, nim, status, angkatan, divisi, periode, sesi } = body;
 
     if (!nama || !email || !status) {
       return NextResponse.json(
@@ -111,6 +111,16 @@ export async function POST(req) {
       );
     }
 
+    const totalSesi = Math.max(1, Number(activeEvent?.jumlahSesi) || 1);
+    const sesiNumber = Number(sesi);
+
+    if (!Number.isInteger(sesiNumber) || sesiNumber < 1 || sesiNumber > totalSesi) {
+      return NextResponse.json(
+        { error: `Sesi wajib dipilih antara Sesi 1 sampai Sesi ${totalSesi}.` },
+        { status: 400 }
+      );
+    }
+
     if (nim) {
       const duplicateNim = await prisma.user.findFirst({
         where: {
@@ -137,6 +147,7 @@ export async function POST(req) {
         divisi: status === "Panitia" ? divisi : null,
         periode:
           status === "Pengurus DKM" || status === "Alumni DKM" ? periode : null,
+        sesi: sesiNumber,
         eventId: activeEvent?.id ?? null,
       },
     });
@@ -161,6 +172,7 @@ export async function POST(req) {
       email: newUser.email,
       status: newUser.status,
       prodi: newUser.prodi || "",
+      sesi: newUser.sesi || "",
       eventId: activeEvent?.id || "",
       app: "DKM_PARAMADINA_EVENT",
     });
@@ -241,6 +253,10 @@ export async function POST(req) {
                   <tr>
                     <td style="padding: 10px 12px; border-bottom: 1px solid #f1f5f9; color: #64748b;"><strong>Status</strong></td>
                     <td style="padding: 10px 12px; border-bottom: 1px solid #f1f5f9; color: #0f172a;">${status}</td>
+                  </tr>
+                  <tr>
+                    <td style="padding: 10px 12px; border-bottom: 1px solid #f1f5f9; color: #64748b;"><strong>Sesi</strong></td>
+                    <td style="padding: 10px 12px; border-bottom: 1px solid #f1f5f9; color: #0f172a;">Sesi ${sesiNumber}</td>
                   </tr>
                   ${
                     status !== "Umum" && status !== "Alumni DKM"

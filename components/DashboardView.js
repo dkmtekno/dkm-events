@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useMemo, useCallback, useRef } from "react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import ExcelJS from "exceljs";
 import { saveAs } from "file-saver";
 import Swal from "sweetalert2";
@@ -91,15 +92,23 @@ const EMPTY_EVENT_FORM = {
   tanggal: new Date().toISOString().split("T")[0],
   tema: "",
   kuota: 100,
+  jumlahSesi: 1,
   gambar: "/ilustrasi_bukber.png",
   isActive: true,
 };
 
 export default function DashboardView({ initialSection = "dashboard" }) {
+  const pathname = usePathname();
+  const sectionFromPath = pathname?.startsWith("/daftar-kehadiran")
+    ? "attendance"
+    : pathname?.startsWith("/dashboard")
+    ? "dashboard"
+    : initialSection;
+
   const [adminPassword, setAdminPassword] = useState("");
   const [isAuthorized, setIsAuthorized] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [activeSection, setActiveSection] = useState(initialSection); // 'dashboard' | 'attendance'
+  const [activeSection, setActiveSection] = useState(sectionFromPath); // 'dashboard' | 'attendance'
 
   // Event state
   const [events, setEvents] = useState([]);
@@ -113,8 +122,7 @@ export default function DashboardView({ initialSection = "dashboard" }) {
   // Attendance state
   const [users, setUsers] = useState([]);
   const [selectedEventFilter, setSelectedEventFilter] = useState("all");
-  const [hasInitializedEventFilter, setHasInitializedEventFilter] =
-    useState(false);
+  const hasInitializedEventFilterRef = useRef(false);
   const [isScannerOpen, setIsScannerOpen] = useState(false);
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(false);
@@ -128,8 +136,8 @@ export default function DashboardView({ initialSection = "dashboard" }) {
   });
 
   useEffect(() => {
-    setActiveSection(initialSection);
-  }, [initialSection]);
+    if (sectionFromPath) setActiveSection(sectionFromPath);
+  }, [sectionFromPath]);
 
   const fetchAllData = useCallback(async () => {
     setLoading(true);
@@ -164,13 +172,13 @@ export default function DashboardView({ initialSection = "dashboard" }) {
       setActiveEvent(currentActive);
       setUsers(uniqueUsers);
 
-      if (!hasInitializedEventFilter) {
+      if (!hasInitializedEventFilterRef.current) {
         if (currentActive?.id && (currentActive.registeredCount ?? 0) > 0) {
           setSelectedEventFilter(currentActive.id);
         } else {
           setSelectedEventFilter("all");
         }
-        setHasInitializedEventFilter(true);
+        hasInitializedEventFilterRef.current = true;
       }
     } catch (error) {
       console.error("Dashboard fetch error:", error);
@@ -184,7 +192,7 @@ export default function DashboardView({ initialSection = "dashboard" }) {
     } finally {
       setLoading(false);
     }
-  }, [hasInitializedEventFilter]);
+  }, []);
 
   useEffect(() => {
     const savedPass = sessionStorage.getItem(AUTH_STORAGE_KEY);
@@ -245,6 +253,7 @@ export default function DashboardView({ initialSection = "dashboard" }) {
       tanggal: ev.tanggal || "",
       tema: ev.tema || "",
       kuota: ev.kuota ?? 100,
+      jumlahSesi: ev.jumlahSesi ?? 1,
       gambar: ev.gambar || "/ilustrasi_bukber.png",
       isActive: Boolean(ev.isActive),
     });
@@ -293,6 +302,7 @@ export default function DashboardView({ initialSection = "dashboard" }) {
         body: JSON.stringify({
           ...eventForm,
           kuota: Number(eventForm.kuota),
+          jumlahSesi: Number(eventForm.jumlahSesi),
         }),
       });
 
@@ -436,7 +446,7 @@ export default function DashboardView({ initialSection = "dashboard" }) {
       properties: { tabColor: { argb: "FF0066FF" } },
     });
 
-    worksheet.mergeCells("A1:K1");
+    worksheet.mergeCells("A1:L1");
     const titleRow = worksheet.getCell("A1");
     titleRow.value = `Laporan Kehadiran - ${reportEventName}`;
     titleRow.font = {
@@ -452,7 +462,7 @@ export default function DashboardView({ initialSection = "dashboard" }) {
     };
     titleRow.alignment = { vertical: "middle", horizontal: "center" };
 
-    worksheet.mergeCells("A2:K2");
+    worksheet.mergeCells("A2:L2");
     const subtitleRow = worksheet.getCell("A2");
     subtitleRow.value = `Diekspor pada: ${new Date().toLocaleString("id-ID")}`;
     subtitleRow.font = { name: "Arial", size: 10, italic: true };
@@ -470,6 +480,7 @@ export default function DashboardView({ initialSection = "dashboard" }) {
       "Angkatan",
       "Divisi",
       "Periode",
+      "Sesi",
       "Event",
       "Kehadiran",
     ];
@@ -501,6 +512,7 @@ export default function DashboardView({ initialSection = "dashboard" }) {
       { key: "angkatan", width: 12 },
       { key: "divisi", width: 20 },
       { key: "periode", width: 15 },
+      { key: "sesi", width: 10 },
       { key: "event", width: 24 },
       { key: "kehadiran", width: 15 },
     ];
@@ -516,13 +528,14 @@ export default function DashboardView({ initialSection = "dashboard" }) {
         u.angkatan || "-",
         u.divisi || "-",
         u.periode || "-",
+        u.sesi ? `Sesi ${u.sesi}` : "-",
         u.event?.nama || "-",
         u.kehadiran ? "Hadir" : "Belum Hadir",
       ];
       const row = worksheet.addRow(rowData);
 
       row.eachCell((cell, colNumber) => {
-        if (colNumber === 1 || colNumber === 4 || colNumber === 11) {
+        if (colNumber === 1 || colNumber === 4 || colNumber === 12) {
           cell.alignment = { vertical: "middle", horizontal: "center" };
         } else {
           cell.alignment = { vertical: "middle", horizontal: "left" };
@@ -535,7 +548,7 @@ export default function DashboardView({ initialSection = "dashboard" }) {
           right: { style: "thin", color: { argb: "FFD1D5DB" } },
         };
 
-        if (colNumber === 11) {
+        if (colNumber === 12) {
           cell.font = {
             bold: true,
             color: { argb: u.kehadiran ? "FF047857" : "FFEF4444" },
@@ -685,7 +698,23 @@ export default function DashboardView({ initialSection = "dashboard" }) {
     });
   };
 
-  if (!isAuthorized) return null;
+  if (!isAuthorized) {
+    return (
+      <div className="min-h-screen bg-slate-950 flex flex-col items-center justify-center gap-4">
+        <div className="w-12 h-12 rounded-2xl bg-brand-primary/15 border border-brand-primary/20 flex items-center justify-center p-2">
+          <img
+            src="/icon_dkm.png"
+            alt="DKM"
+            className="w-full h-full object-contain"
+          />
+        </div>
+        <div className="flex items-center gap-2 text-slate-400 text-sm">
+          <ArrowPathIcon className="w-4 h-4 animate-spin" />
+          <span>Memuat dashboard...</span>
+        </div>
+      </div>
+    );
+  }
 
   const activeQuotaUsed = activeEvent?.registeredCount ?? 0;
   const activeQuotaTotal = activeEvent?.kuota ?? 100;
@@ -1106,7 +1135,7 @@ export default function DashboardView({ initialSection = "dashboard" }) {
                       />
                     </div>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                       <div>
                         <label className="block text-xs font-semibold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-1.5">
                           Tanggal Event <span className="text-rose-500">*</span>
@@ -1144,6 +1173,30 @@ export default function DashboardView({ initialSection = "dashboard" }) {
                           className="w-full px-4 py-3 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:border-brand-primary outline-none text-slate-900 dark:text-white text-sm"
                           required
                         />
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-semibold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-1.5">
+                          Jumlah Sesi <span className="text-rose-500">*</span>
+                        </label>
+                        <input
+                          type="number"
+                          min={1}
+                          max={50}
+                          value={eventForm.jumlahSesi}
+                          onChange={(e) =>
+                            setEventForm((prev) => ({
+                              ...prev,
+                              jumlahSesi: e.target.value,
+                            }))
+                          }
+                          placeholder="Contoh: 3"
+                          className="w-full px-4 py-3 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:border-brand-primary outline-none text-slate-900 dark:text-white text-sm"
+                          required
+                        />
+                        <p className="text-[11px] text-slate-400 dark:text-slate-500 mt-1.5">
+                          Peserta memilih Sesi 1 s/d Sesi {Number(eventForm.jumlahSesi) || 1} saat mendaftar.
+                        </p>
                       </div>
                     </div>
 
@@ -1393,6 +1446,9 @@ export default function DashboardView({ initialSection = "dashboard" }) {
                                 {ev.registeredCount ?? 0} / {ev.kuota} peserta
                               </span>
                             </p>
+                            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                              {ev.jumlahSesi ?? 1} sesi
+                            </p>
                           </div>
 
                           <div className="flex flex-col gap-1.5 shrink-0">
@@ -1564,6 +1620,7 @@ export default function DashboardView({ initialSection = "dashboard" }) {
                         {selectedEventFilter === "all" && (
                           <th className="px-6 py-5">Event</th>
                         )}
+                        <th className="px-6 py-5 text-center">Sesi</th>
                         <th className="px-6 py-5 text-center">Kehadiran</th>
                       </tr>
                     </thead>
@@ -1633,6 +1690,11 @@ export default function DashboardView({ initialSection = "dashboard" }) {
                                   </span>
                                 </td>
                               )}
+                              <td className="px-6 py-4 text-center">
+                                <span className="inline-flex px-3 py-1 rounded-full text-xs font-medium bg-sky-100 text-sky-700 dark:bg-sky-900/30 dark:text-sky-400">
+                                  {user.sesi ? `Sesi ${user.sesi}` : "-"}
+                                </span>
+                              </td>
                               <td className="px-6 py-4">
                                 <div className="flex justify-center">
                                   <button
@@ -1661,7 +1723,7 @@ export default function DashboardView({ initialSection = "dashboard" }) {
                         ) : (
                           <tr>
                             <td
-                              colSpan={selectedEventFilter === "all" ? 6 : 5}
+                              colSpan={selectedEventFilter === "all" ? 7 : 6}
                               className="px-6 py-20 text-center"
                             >
                               <div className="flex flex-col items-center">

@@ -20,6 +20,7 @@ model Event {
   tanggal   String
   tema      String
   kuota     Int      @default(100)
+  jumlahSesi Int     @default(1)
   gambar    String   @default("/ilustrasi_bukber.png")
   isActive  Boolean  @default(false)
   createdAt DateTime @default(now())
@@ -37,6 +38,7 @@ model User {
   angkatan  String?
   divisi    String?
   periode   String?
+  sesi      Int?
   kehadiran Boolean  @default(false)
   eventId   String?
   event     Event?   @relation(fields: [eventId], references: [id], onDelete: SetNull)
