@@ -92,6 +92,7 @@ const EMPTY_EVENT_FORM = {
   tanggal: new Date().toISOString().split("T")[0],
   tema: "",
   kuota: 100,
+  pakaiSesi: false,
   jumlahSesi: 1,
   gambar: "/ilustrasi_bukber.png",
   isActive: true,
@@ -248,12 +249,14 @@ export default function DashboardView({ initialSection = "dashboard" }) {
 
   const handleStartEditEvent = (ev) => {
     setEditingEventId(ev.id);
+    const jumlahSesi = Number(ev.jumlahSesi) || 0;
     setEventForm({
       nama: ev.nama || "",
       tanggal: ev.tanggal || "",
       tema: ev.tema || "",
       kuota: ev.kuota ?? 100,
-      jumlahSesi: ev.jumlahSesi ?? 1,
+      pakaiSesi: jumlahSesi > 0,
+      jumlahSesi: jumlahSesi > 0 ? jumlahSesi : 1,
       gambar: ev.gambar || "/ilustrasi_bukber.png",
       isActive: Boolean(ev.isActive),
     });
@@ -302,7 +305,9 @@ export default function DashboardView({ initialSection = "dashboard" }) {
         body: JSON.stringify({
           ...eventForm,
           kuota: Number(eventForm.kuota),
-          jumlahSesi: Number(eventForm.jumlahSesi),
+          jumlahSesi: eventForm.pakaiSesi
+            ? Math.max(1, Number(eventForm.jumlahSesi) || 1)
+            : 0,
         }),
       });
 
@@ -1176,27 +1181,53 @@ export default function DashboardView({ initialSection = "dashboard" }) {
                       </div>
 
                       <div>
-                        <label className="block text-xs font-semibold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-1.5">
-                          Jumlah Sesi <span className="text-rose-500">*</span>
-                        </label>
-                        <input
-                          type="number"
-                          min={1}
-                          max={50}
-                          value={eventForm.jumlahSesi}
-                          onChange={(e) =>
-                            setEventForm((prev) => ({
-                              ...prev,
-                              jumlahSesi: e.target.value,
-                            }))
-                          }
-                          placeholder="Contoh: 3"
-                          className="w-full px-4 py-3 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:border-brand-primary outline-none text-slate-900 dark:text-white text-sm"
-                          required
-                        />
-                        <p className="text-[11px] text-slate-400 dark:text-slate-500 mt-1.5">
-                          Peserta memilih Sesi 1 s/d Sesi {Number(eventForm.jumlahSesi) || 1} saat mendaftar.
-                        </p>
+                        <div className="flex items-center justify-between gap-2 mb-1.5">
+                          <label className="block text-xs font-semibold uppercase tracking-wider text-slate-700 dark:text-slate-300">
+                            Sesi Event
+                          </label>
+                          <label className="inline-flex items-center gap-1.5 cursor-pointer select-none">
+                            <input
+                              type="checkbox"
+                              checked={eventForm.pakaiSesi}
+                              onChange={(e) =>
+                                setEventForm((prev) => ({
+                                  ...prev,
+                                  pakaiSesi: e.target.checked,
+                                }))
+                              }
+                              className="w-3.5 h-3.5 rounded accent-brand-primary cursor-pointer"
+                            />
+                            <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                              Aktifkan
+                            </span>
+                          </label>
+                        </div>
+                        {eventForm.pakaiSesi ? (
+                          <>
+                            <input
+                              type="number"
+                              min={1}
+                              max={50}
+                              value={eventForm.jumlahSesi}
+                              onChange={(e) =>
+                                setEventForm((prev) => ({
+                                  ...prev,
+                                  jumlahSesi: e.target.value,
+                                }))
+                              }
+                              placeholder="Contoh: 3"
+                              className="w-full px-4 py-3 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:border-brand-primary outline-none text-slate-900 dark:text-white text-sm"
+                              required
+                            />
+                            <p className="text-[11px] text-slate-400 dark:text-slate-500 mt-1.5">
+                              Peserta memilih Sesi 1 s/d Sesi {Number(eventForm.jumlahSesi) || 1} saat mendaftar.
+                            </p>
+                          </>
+                        ) : (
+                          <div className="h-[46px] flex items-center px-4 rounded-xl bg-slate-100/70 dark:bg-slate-800/50 border border-dashed border-slate-200 dark:border-slate-700 text-[11px] text-slate-500 dark:text-slate-400">
+                            Sesi nonaktif.
+                          </div>
+                        )}
                       </div>
                     </div>
 
@@ -1447,7 +1478,9 @@ export default function DashboardView({ initialSection = "dashboard" }) {
                               </span>
                             </p>
                             <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                              {ev.jumlahSesi ?? 1} sesi
+                              {Number(ev.jumlahSesi) > 0
+                                ? `${ev.jumlahSesi} sesi`
+                                : "Tanpa sesi"}
                             </p>
                           </div>
 

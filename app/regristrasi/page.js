@@ -239,9 +239,11 @@ export default function FormPage() {
                 <div className="pt-1 text-xs text-emerald-300/90 font-medium">
                   Sisa kuota: {Math.max(0, (Number(activeEvent.kuota) || 100) - (Number(activeEvent.registeredCount) || 0))} dari {activeEvent.kuota} peserta
                 </div>
-                <div className="text-xs text-sky-300/90 font-medium">
-                  Jumlah sesi: {Number(activeEvent.jumlahSesi) || 1} sesi
-                </div>
+                {Number(activeEvent.jumlahSesi) > 0 && (
+                  <div className="text-xs text-sky-300/90 font-medium">
+                    Jumlah sesi: {Number(activeEvent.jumlahSesi)} sesi
+                  </div>
+                )}
               </div>
             </motion.div>
           </div>
@@ -452,39 +454,40 @@ export default function FormPage() {
               </div>
 
               {/* Row: Pilih Sesi Event */}
-              <motion.div variants={itemVariants} className="space-y-1.5">
-                <label className="block text-xs font-semibold uppercase tracking-wider text-slate-700 dark:text-slate-300">
-                  Sesi Event <span className="text-rose-500">*</span>
-                </label>
-                <div className="relative group">
-                  <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400 group-focus-within:text-brand-primary transition-colors">
-                    <CalendarIcon className="h-5 w-5" />
+              {Number(activeEvent.jumlahSesi) > 0 && (
+                <motion.div variants={itemVariants} className="space-y-1.5">
+                  <label className="block text-xs font-semibold uppercase tracking-wider text-slate-700 dark:text-slate-300">
+                    Sesi Event <span className="text-slate-400 normal-case font-normal">(Opsional)</span>
+                  </label>
+                  <div className="relative group">
+                    <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400 group-focus-within:text-brand-primary transition-colors">
+                      <CalendarIcon className="h-5 w-5" />
+                    </div>
+                    <select
+                      name="sesi"
+                      value={formData.sesi}
+                      onChange={handleChange}
+                      className="w-full pl-11 pr-10 py-3 rounded-xl bg-white dark:bg-slate-800/90 border border-slate-200 dark:border-slate-700 focus:border-brand-primary dark:focus:border-brand-primary focus:ring-4 focus:ring-brand-primary/10 transition-all outline-none appearance-none text-slate-900 dark:text-white text-sm shadow-sm cursor-pointer"
+                    >
+                      <option value="">Tidak memilih sesi</option>
+                      {Array.from(
+                        { length: Number(activeEvent.jumlahSesi) },
+                        (_, i) => i + 1
+                      ).map((n) => (
+                        <option key={n} value={n}>
+                          Sesi {n}
+                        </option>
+                      ))}
+                    </select>
+                    <div className="absolute inset-y-0 right-0 pr-3.5 flex items-center pointer-events-none text-slate-400 group-hover:text-slate-600 transition-colors">
+                      <ChevronDownIcon className="h-4 w-4" />
+                    </div>
                   </div>
-                  <select
-                    name="sesi"
-                    value={formData.sesi}
-                    onChange={handleChange}
-                    className="w-full pl-11 pr-10 py-3 rounded-xl bg-white dark:bg-slate-800/90 border border-slate-200 dark:border-slate-700 focus:border-brand-primary dark:focus:border-brand-primary focus:ring-4 focus:ring-brand-primary/10 transition-all outline-none appearance-none text-slate-900 dark:text-white text-sm shadow-sm cursor-pointer"
-                    required
-                  >
-                    <option value="">Pilih Sesi Kehadiran</option>
-                    {Array.from(
-                      { length: Math.max(1, Number(activeEvent.jumlahSesi) || 1) },
-                      (_, i) => i + 1
-                    ).map((n) => (
-                      <option key={n} value={n}>
-                        Sesi {n}
-                      </option>
-                    ))}
-                  </select>
-                  <div className="absolute inset-y-0 right-0 pr-3.5 flex items-center pointer-events-none text-slate-400 group-hover:text-slate-600 transition-colors">
-                    <ChevronDownIcon className="h-4 w-4" />
-                  </div>
-                </div>
-                <p className="text-[11px] text-slate-400 dark:text-slate-500">
-                  Pilih satu sesi kehadiran yang akan Anda ikuti pada event ini.
-                </p>
-              </motion.div>
+                  <p className="text-[11px] text-slate-400 dark:text-slate-500">
+                    Opsional — pilih sesi kehadiran jika event ini memiliki sesi.
+                  </p>
+                </motion.div>
+              )}
 
               {/* Row 3: Conditional fields (Kiri & Kanan Berdampingan) */}
               <AnimatePresence mode="wait">

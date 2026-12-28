@@ -111,12 +111,17 @@ export async function POST(req) {
       );
     }
 
-    const totalSesi = Math.max(1, Number(activeEvent?.jumlahSesi) || 1);
-    const sesiNumber = Number(sesi);
+    const totalSesi = Math.max(0, Number(activeEvent?.jumlahSesi) || 0);
+    const hasSesiValue = sesi !== undefined && sesi !== null && String(sesi).trim() !== "";
+    const hasSesi = totalSesi > 0 && hasSesiValue;
+    const sesiNumber = hasSesi ? Number(sesi) : null;
 
-    if (!Number.isInteger(sesiNumber) || sesiNumber < 1 || sesiNumber > totalSesi) {
+    if (
+      hasSesi &&
+      (!Number.isInteger(sesiNumber) || sesiNumber < 1 || sesiNumber > totalSesi)
+    ) {
       return NextResponse.json(
-        { error: `Sesi wajib dipilih antara Sesi 1 sampai Sesi ${totalSesi}.` },
+        { error: `Sesi harus dipilih antara Sesi 1 sampai Sesi ${totalSesi} atau dikosongkan.` },
         { status: 400 }
       );
     }
@@ -256,7 +261,7 @@ export async function POST(req) {
                   </tr>
                   <tr>
                     <td style="padding: 10px 12px; border-bottom: 1px solid #f1f5f9; color: #64748b;"><strong>Sesi</strong></td>
-                    <td style="padding: 10px 12px; border-bottom: 1px solid #f1f5f9; color: #0f172a;">Sesi ${sesiNumber}</td>
+                    <td style="padding: 10px 12px; border-bottom: 1px solid #f1f5f9; color: #0f172a;">${sesiNumber ? `Sesi ${sesiNumber}` : "-"}</td>
                   </tr>
                   ${
                     status !== "Umum" && status !== "Alumni DKM"

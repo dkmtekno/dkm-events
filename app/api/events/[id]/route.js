@@ -47,9 +47,9 @@ export async function PUT(req, context) {
       );
     }
 
-    if (!Number.isFinite(jumlahSesi) || jumlahSesi < 1) {
+    if (!Number.isFinite(jumlahSesi) || jumlahSesi < 0) {
       return NextResponse.json(
-        { error: "Jumlah sesi harus berupa angka minimal 1." },
+        { error: "Jumlah sesi harus berupa angka minimal 0 (0 = tanpa sesi)." },
         { status: 400 }
       );
     }

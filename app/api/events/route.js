@@ -30,7 +30,7 @@ export async function POST(req) {
     const tema = (body.tema || "").trim();
     const kuota = Number(body.kuota);
     const jumlahSesi =
-      body.jumlahSesi !== undefined ? Number(body.jumlahSesi) : 1;
+      body.jumlahSesi !== undefined ? Number(body.jumlahSesi) : 0;
     const gambar = (body.gambar || "/ilustrasi_bukber.png").trim();
     const isActive = body.isActive !== undefined ? Boolean(body.isActive) : true;
 
@@ -48,9 +48,9 @@ export async function POST(req) {
       );
     }
 
-    if (!Number.isFinite(jumlahSesi) || jumlahSesi < 1) {
+    if (!Number.isFinite(jumlahSesi) || jumlahSesi < 0) {
       return NextResponse.json(
-        { error: "Jumlah sesi harus berupa angka minimal 1." },
+        { error: "Jumlah sesi harus berupa angka minimal 0 (0 = tanpa sesi)." },
         { status: 400 }
       );
     }
